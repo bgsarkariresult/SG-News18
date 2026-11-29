@@ -27,6 +27,7 @@ from groq import Groq
 
 # Video editing engine (captions, scene images, transitions): shorts wala hi engine
 import reel_editing
+import kokoro_voice
 
 # ==========================================
 # 1. Configuration & Setup
@@ -73,6 +74,7 @@ else:
 
 SCOPES = ['https://www.googleapis.com/auth/youtube.upload']
 MAX_CHUNK_CHARACTERS = 450   # chhote chunks = captions/scene ki timing zyada sahi (pehle 1000)
+VOICE_SPEED = 1.25   # lambi video ki awaaz ki speed
 MAX_RETRIES = 2
 
 # website recording ke shuru ke kitne second page-load me gaye (editing me kaat diye jaate hain)
@@ -430,119 +432,68 @@ def split_script_into_chunks(script, max_chars=MAX_CHUNK_CHARACTERS):
     return chunks
 
 
-def generate_fable_voice_openai_fm(text_chunk, output_path):
+def _backup_voice_part(chunk, part_filename, idx):
+    """Backup: Edge TTS (Madhur), wo bhi fail ho to gTTS. Dono VOICE_SPEED par."""
     try:
-        url = "https://www.openai.fm/api/generate"
-        headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
-            "Origin": "https://www.openai.fm",
-            "Referer": "https://www.openai.fm/",
-            "Accept": "*/*",
-        }
-        files = {
-            "input": (None, text_chunk),
-            "voice": (None, "fable"),
-            "prompt": (None, "Speak clearly in a natural, friendly Indian Hindi male tone. Moderate pace, clear pronunciation."),
-            "vibe": (None, "audio")
-        }
-        response = requests.post(url, files=files, headers=headers, timeout=90, stream=True)
+        async def _save():
+            communicate = edge_tts.Communicate(chunk, "hi-IN-MadhurNeural",
+                                               rate=f"{round((VOICE_SPEED - 1) * 100):+d}%")
+            await communicate.save(part_filename)
 
-        if response.status_code != 200:
-            params = {
-                "input": text_chunk,
-                "voice": "fable",
-                "prompt": "Speak clearly in a natural, friendly Indian Hindi male tone. Moderate pace, clear pronunciation."
-            }
-            response = requests.get(url, params=params, headers=headers, timeout=90, stream=True)
-
-        response.raise_for_status()
-        content_type = response.headers.get("content-type", "").lower()
-        if not any(x in content_type for x in ("audio", "mpeg", "wav", "octet-stream")):
-            raise Exception(f"Unexpected content-type: {content_type}")
-
-        with open(output_path, "wb") as f:
-            for chunk in response.iter_content(chunk_size=8192):
-                if chunk:
-                    f.write(chunk)
-
-        file_size = os.path.getsize(output_path)
-        if file_size < 8000:
-            raise Exception(f"Downloaded audio too small ({file_size} bytes)")
-
-        print("✅ OpenAI.fm audio saved successfully")
-        return True
+        asyncio.run(_save())
+        if os.path.exists(part_filename) and os.path.getsize(part_filename) >= 4000:
+            return True
+        raise Exception("Edge TTS ne khali/chhoti audio di")
     except Exception as e:
-        print(f"⚠️ OpenAI.fm Direct API Error: {e}")
+        print(f"⚠️ Edge TTS Part {idx} fail ({e}). Ab gTTS try kar rahe hain...")
+    try:
+        slow = part_filename + ".gtts.mp3"
+        gTTS(text=chunk, lang="hi").save(slow)
+        subprocess.run(['ffmpeg', '-i', slow, '-filter:a', f'atempo={VOICE_SPEED}', '-y', part_filename],
+                       capture_output=True, check=True)
+        os.remove(slow)
+        if os.path.getsize(part_filename) >= 4000:
+            print(f"✅ Part {idx} gTTS se ban gaya.")
+            return True
+        raise Exception("gTTS ne bhi khali/chhoti audio di")
+    except Exception as e:
+        print(f"❌ Part {idx} completely failed: {e}")
+        notify_telegram(f"❌ Awaaz fail — Kokoro + Edge TTS + gTTS teeno fail (Part {idx}).")
         return False
 
 
 def generate_male_voice(text, output_audio_path):
     """
-    Awaaz banata hai. Safal hone par har chunk ki asli length (captions/scene timing ke liye)
-    ki list lautata hai (naakaam measure ho to True), fail hone par False.
+    Awaaz banata hai (VOICE_SPEED par). Safal hone par har chunk ki asli length (captions/scene
+    timing ke liye) ki list lautata hai (naakaam measure ho to True), fail hone par False.
     """
-    print("🎙️ Generating Natural Hindi Voiceover (Fable Voice via OpenAI.fm)...")
+    print(f"🎙️ Generating Hindi Voiceover ({VOICE_SPEED}x)...")
     temp_dir = "temp_voice"
     os.makedirs(temp_dir, exist_ok=True)
 
     chunks = split_script_into_chunks(text, max_chars=MAX_CHUNK_CHARACTERS)
     print(f"🧩 Script split into {len(chunks)} part(s).")
-
+    chunk_texts = list(chunks)
+    audio_filter = 'loudnorm=I=-16:LRA=11:TP=-1.5'
     audio_parts = []
-    chunk_texts = []
-    fable_failed = False
 
-    for idx, chunk in enumerate(chunks, start=1):
-        part_filename = os.path.join(temp_dir, f"part_{idx:03d}.mp3")
-        success = False
-
-        if not fable_failed:
-            for attempt in range(1, MAX_RETRIES + 1):
-                print(f"🎙️ Generating Part {idx}/{len(chunks)} via OpenAI.fm - Attempt {attempt}...")
-                if generate_fable_voice_openai_fm(chunk, part_filename):
-                    if os.path.exists(part_filename) and os.path.getsize(part_filename) >= 8000:
-                        success = True
-                        break
-                time.sleep(2)
-
-            if not success:
-                print("⚠️ OpenAI.fm failed. Falling back to Edge TTS (hi-IN-MadhurNeural).")
-                fable_failed = True
-
-        if fable_failed or not success:
-            try:
-                print(f"🔊 Generating Part {idx}/{len(chunks)} via Edge TTS Fallback...")
-
-                async def _save():
-                    communicate = edge_tts.Communicate(chunk, "hi-IN-MadhurNeural", rate="+0%")
-                    await communicate.save(part_filename)
-
-                loop = asyncio.new_event_loop()
-                asyncio.set_event_loop(loop)
-                loop.run_until_complete(_save())
-                loop.close()
-
-                if os.path.exists(part_filename) and os.path.getsize(part_filename) >= 4000:
-                    success = True
-                else:
-                    raise Exception("Edge TTS ne khali/chhoti audio di")
-            except Exception as e:
-                print(f"⚠️ Edge TTS Part {idx} fail ({e}). Ab gTTS try kar rahe hain...")
-                try:
-                    tts = gTTS(text=chunk, lang="hi")
-                    tts.save(part_filename)
-                    if os.path.exists(part_filename) and os.path.getsize(part_filename) >= 4000:
-                        success = True
-                        print(f"✅ Part {idx} gTTS se ban gaya.")
-                    else:
-                        raise Exception("gTTS ne bhi khali/chhoti audio di")
-                except Exception as e2:
-                    print(f"❌ Part {idx} completely failed: {e2}")
-                    notify_telegram(f"❌ Awaaz fail — OpenAI.fm + Edge TTS + gTTS teeno fail (Part {idx}).")
-                    return False
-
-        audio_parts.append(part_filename)
-        chunk_texts.append(chunk)
+    try:
+        for idx, chunk in enumerate(chunks, start=1):
+            part_filename = os.path.join(temp_dir, f"part_{idx:03d}.wav")
+            kokoro_voice.synthesize(chunk, part_filename, VOICE_SPEED)
+            audio_parts.append(part_filename)
+        audio_filter = "highpass=f=60,acompressor=threshold=-18dB:ratio=2.5:attack=10:release=150,loudnorm=I=-16:LRA=11:TP=-1.5"
+        print(f"✅ Kokoro {kokoro_voice.VOICE}: awaaz ready.")
+    except Exception as e:
+        # poori awaaz backup se, taaki ek video me do awaazein na hon
+        print(f"⚠️ Kokoro fail: {e}")
+        notify_telegram("⚠️ Kokoro awaaz nahi bani, backup awaaz (hi-IN-MadhurNeural) use ho rahi hai.")
+        audio_parts = []
+        for idx, chunk in enumerate(chunks, start=1):
+            part_filename = os.path.join(temp_dir, f"part_{idx:03d}.mp3")
+            if not _backup_voice_part(chunk, part_filename, idx):
+                return False
+            audio_parts.append(part_filename)
 
     if audio_parts:
         print("🔗 Concatenating audio with FFmpeg...")
@@ -555,7 +506,7 @@ def generate_male_voice(text, output_audio_path):
         try:
             cmd_concat = [
                 'ffmpeg', '-f', 'concat', '-safe', '0', '-i', list_file,
-                '-af', 'loudnorm=I=-16:LRA=11:TP=-1.5',
+                '-af', audio_filter,
                 '-ar', '44100', '-ac', '2', '-b:a', '128k',
                 '-c:a', 'libmp3lame', '-write_xing', '0',
                 '-y', output_audio_path
@@ -822,7 +773,7 @@ def build_edited_video(audio_file, chunk_infos, ai_data, script_text, post_url, 
     reel_editing.build_reel(
         audio_file, chunk_infos, scenes, images, kw_to_path, video_file,
         bg_video=(web_clip_path if bg_ok else None), bg_skip=LAST_REC_SKIP,
-        speed=1.2, work_dir="long_work")
+        speed=1.0, work_dir="long_work")   # speed awaaz banate waqt lag chuki hai
     return os.path.exists(video_file)
 
 

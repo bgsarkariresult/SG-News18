@@ -10,6 +10,7 @@ from urllib.parse import urlparse, parse_qs
 from io import BytesIO
 from google import genai
 
+import kokoro_voice
 import reel_editing   # captions, scene sync, blurred website background, transitions
 
 # YouTube Upload libraries
@@ -46,7 +47,7 @@ if not GEMINI_API_KEYS:
 
 MAX_CHUNK_CHARACTERS = 160     # chhote chunks = captions ki timing zyada sahi
 MAX_RETRIES = 2
-VOICE_SPEED = 1.10             # final voice speed (captions/scene timing isi se nikalti hai)
+VOICE_SPEED = 1.25             # reel ki awaaz ki speed (awaaz banate waqt hi lagti hai)
 
 # Peeche website ki recording (bina blur) chalegi: default me wahi article link jo aap dete ho
 BG_SITE_URL = os.getenv("REEL_BG_URL", "").strip()   # khali = jo article link diya, wahi peeche record hoga
@@ -644,7 +645,7 @@ def generate_edge_tts_voice(text, output_audio_path):
         communicate = edge_tts.Communicate(
             text,
             voice="hi-IN-MadhurNeural",
-            rate="+0%",
+            rate=f"{round((VOICE_SPEED - 1) * 100):+d}%",
             volume="+0%",
             pitch="+0Hz"
         )
@@ -663,26 +664,9 @@ def generate_edge_tts_voice(text, output_audio_path):
     return True
 
 
-def generate_male_voice(text, output_audio_path):
-    print("🎙️ Generating Hindi Voiceover with Edge TTS...")
-    temp_dir = "temp_voice"
-    os.makedirs(temp_dir, exist_ok=True)
-
-    chunks = split_script_into_chunks(text, max_chars=MAX_CHUNK_CHARACTERS)
-    if not chunks:
-        raise RuntimeError("Voiceover script is empty; no audio can be generated.")
-
+def _edge_voice_parts(chunks, temp_dir):
+    """Backup awaaz: har chunk Edge TTS se (3 koshish)."""
     audio_parts = []
-    chunk_texts = []
-
-    # Clear stale chunk files so an earlier run cannot be mixed into this reel.
-    for name in os.listdir(temp_dir):
-        if name.startswith("part_") and name.endswith(".mp3"):
-            try:
-                os.remove(os.path.join(temp_dir, name))
-            except OSError:
-                pass
-
     for idx, chunk in enumerate(chunks, start=1):
         part_filename = os.path.join(temp_dir, f"part_{idx:03d}.mp3")
         last_error = None
@@ -707,7 +691,43 @@ def generate_male_voice(text, output_audio_path):
             raise RuntimeError(f"Hindi voice generation failed for part {idx}/{len(chunks)}: {last_error}")
 
         audio_parts.append(part_filename)
-        chunk_texts.append(chunk)
+
+    return audio_parts
+
+
+def generate_male_voice(text, output_audio_path):
+    print(f"🎙️ Generating Hindi Voiceover ({VOICE_SPEED}x)...")
+    temp_dir = "temp_voice"
+    os.makedirs(temp_dir, exist_ok=True)
+
+    chunks = split_script_into_chunks(text, max_chars=MAX_CHUNK_CHARACTERS)
+    if not chunks:
+        raise RuntimeError("Voiceover script is empty; no audio can be generated.")
+
+    audio_parts = []
+
+    # Clear stale chunk files so an earlier run cannot be mixed into this reel.
+    for name in os.listdir(temp_dir):
+        if name.startswith("part_") and name.endswith((".mp3", ".wav")):
+            try:
+                os.remove(os.path.join(temp_dir, name))
+            except OSError:
+                pass
+
+    chunk_texts = list(chunks)
+    audio_filter = "loudnorm=I=-16:LRA=11:TP=-1.5"
+    try:
+        for idx, chunk in enumerate(chunks, start=1):
+            part_filename = os.path.join(temp_dir, f"part_{idx:03d}.wav")
+            kokoro_voice.synthesize(chunk, part_filename, VOICE_SPEED)
+            audio_parts.append(part_filename)
+        audio_filter = "highpass=f=60,acompressor=threshold=-18dB:ratio=2.5:attack=10:release=150,loudnorm=I=-16:LRA=11:TP=-1.5"
+        print(f"✅ Kokoro {kokoro_voice.VOICE}: awaaz ready.")
+    except Exception as exc:
+        # poori awaaz backup se, taaki ek reel me do awaazein na hon
+        print(f"⚠️ Kokoro fail: {exc}")
+        notify_telegram("⚠️ Kokoro awaaz nahi bani, backup awaaz (hi-IN-MadhurNeural) use ho rahi hai.")
+        audio_parts = _edge_voice_parts(chunks, temp_dir)
 
     list_file = os.path.join(temp_dir, "concat_list.txt")
     with open(list_file, "w", encoding="utf-8") as f:
@@ -718,7 +738,7 @@ def generate_male_voice(text, output_audio_path):
     ffmpeg_exe = os.path.join(FFMPEG_PATH, "ffmpeg.exe") if os.path.exists(os.path.join(FFMPEG_PATH, "ffmpeg.exe")) else "ffmpeg"
     cmd = [
         ffmpeg_exe, "-f", "concat", "-safe", "0", "-i", list_file,
-        "-af", "loudnorm=I=-16:LRA=11:TP=-1.5",
+        "-af", audio_filter,
         "-ar", "44100", "-ac", "2", "-b:a", "128k",
         "-c:a", "libmp3lame", "-y", output_audio_path
     ]
@@ -870,7 +890,7 @@ def main():
     output_mp4 = os.path.join(OUTPUT_DIR, f"News_Reel_{time.strftime('%Y%m%d_%H%M%S')}.mp4")
     reel_video = reel_editing.build_reel(
         audio_file, chunk_infos, scenes, images, kw_to_path, output_mp4,
-        bg_url=(BG_SITE_URL or url), speed=VOICE_SPEED)
+        bg_url=(BG_SITE_URL or url), speed=1.0)
 
     print("\n🎉 SUCCESS! Reel ban gayi.")
     print(f"Reel: {os.path.abspath(reel_video)}")
