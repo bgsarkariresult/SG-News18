@@ -1,1 +1,43 @@
-# SG-News18
+# SG-News18 (SG News18 ऑटो न्यूज़ वीडियो बॉट)
+
+न्यूज़ आर्टिकल का लिंक देने पर हिंदी न्यूज़ वीडियो (YouTube) और रील (YouTube + Instagram/Facebook, Buffer से) बनाता है। सब GitHub Actions पर चलता है। आर्टिकल की साइट: `bgnewswab.github.io/sgnewswab`
+
+## Workflows (`.github/workflows/`)
+
+| Workflow | कब चलता है | क्या करता है |
+|---|---|---|
+| `news-bot.yml` (SG News18 - Auto Video Bot) | हाथ से (`article_url`) या हर 5 मिनट का cron जो Telegram में आया लिंक उठाता है (GitHub cron अक्सर लेट) | `news_bot.py`: लंबा न्यूज़ वीडियो + थंबनेल → YouTube |
+| `reels-bot.yml` (SG News18 - Reels Maker) | सिर्फ़ `workflow_dispatch` (`article_url`); रिपो में कोई cron नहीं, तो ऑटो ट्रिगर बाहर से होता है या हाथ से | `reels_maker.py`: रील → YouTube + Buffer |
+| `pages-deploy.yml`, `static.yml` | push / हाथ से | GitHub Pages (`index.html`, `sitemap.xml`) |
+
+## फ़ाइलें
+
+| फ़ाइल | काम |
+|---|---|
+| `news_bot.py` | मुख्य बॉट: आर्टिकल पढ़ना, AI स्क्रिप्ट, आवाज़, वीडियो, YouTube upload |
+| `long_video_editing.py` | लंबे वीडियो की एडिटिंग |
+| `thumbnail_maker.py` | थंबनेल (3 डिज़ाइन बारी-बारी, क्रम `.thumb_index` में); प्रेज़ेंटर फ़ोटो `assets/sg-news18-presenter.png` |
+| `reels_maker.py`, `reel_editing.py` | रील: स्क्रिप्ट, फ़ोटो (DuckDuckGo), आवाज़, captions, ब्लर वेबसाइट बैकग्राउंड |
+| `buffer_publisher.py` | रील को GitHub Release में डालकर Buffer से Instagram/Facebook पर भेजता है (आख़िरी 20 releases रखता है) |
+| `kokoro_voice.py` | मुख्य आवाज़ (Kokoro), backup Edge TTS |
+| `telegram_check.py` | Telegram से लिंक लेना; offset `.telegram_offset` में |
+
+## AI और आवाज़
+
+स्क्रिप्ट: Gemini (3 keys, मॉडल `GEMINI_MODEL_NAME`, workflow में `gemini-3.6-flash`) → Groq backup। आवाज़: Kokoro → Edge TTS।
+
+## Secrets (सिर्फ़ नाम)
+
+`GEMINI_API_KEY_1/2/3`, `GROQ_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `YT_CLIENT_SECRETS_JSON`, `YT_TOKEN_JSON`, `BUFFER_ACCESS_TOKEN` (रील), `SG_NEWS18_PRESENTER_URL` (वैकल्पिक)
+
+`README_SETUP.md` पुराना सेटअप-गाइड है; उसमें `YT_*_B64` नाम लिखे हैं, पर workflow अब `YT_CLIENT_SECRETS_JSON` / `YT_TOKEN_JSON` (raw JSON) इस्तेमाल करता है।
+
+## समस्या आए तो
+
+- `invalid_grant`: YouTube token एक्सपायर; नया `YT_TOKEN_JSON` बनाएँ (OAuth ऐप "Testing" में हो तो 7 दिन में एक्सपायर होता है)।
+- Gemini `503` / `429`: व्यस्त या quota ख़त्म; Groq पर चला जाता है।
+- रन हरा दिखे तब भी Telegram देखें।
+
+## काम का इतिहास
+
+- 2026-12-22: README लिखा (कोड पढ़कर)। रिपो में अभी कोई ऑटो-शेड्यूल/स्लॉट सिस्टम नहीं है।
