@@ -8,7 +8,7 @@
 |---|---|---|
 | `news-bot.yml` (SG News18 - Auto Video Bot) | हाथ से (`article_url`) या हर 5 मिनट का cron जो Telegram में आया लिंक उठाता है (GitHub cron अक्सर लेट) | `news_bot.py`: लंबा न्यूज़ वीडियो + थंबनेल → YouTube |
 | `reels-bot.yml` (SG News18 - Reels Maker) | सिर्फ़ `workflow_dispatch` (`article_url`); रिपो में कोई cron नहीं, तो ऑटो ट्रिगर बाहर से होता है या हाथ से | `reels_maker.py`: रील → YouTube + Buffer |
-| `pages-deploy.yml`, `static.yml` | push / हाथ से | GitHub Pages (`index.html`, `sitemap.xml`) |
+| `pages-deploy.yml` | push / हाथ से | GitHub Pages (`index.html`, `sitemap.xml`) |
 
 ## फ़ाइलें
 
@@ -41,3 +41,4 @@
 ## काम का इतिहास
 
 - 2026-12-22: README लिखा (कोड पढ़कर)। रिपो में अभी कोई ऑटो-शेड्यूल/स्लॉट सिस्टम नहीं है।
+- 2026-12-22: `static.yml` हटाई। वह "Sync Dashboard" नाम से हर 5 मिनट `sync.py` चलाती थी, जो इस रिपो में नहीं है, इसलिए हर रन फेल होता था। Pages deploy `pages-deploy.yml` से होती है।
