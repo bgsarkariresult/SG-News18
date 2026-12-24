@@ -8,7 +8,7 @@
 |---|---|---|
 | `news-bot.yml` (SG News18 - Auto Video Bot) | हाथ से (`article_url`) या हर 5 मिनट का cron जो Telegram में आया लिंक उठाता है (GitHub cron अक्सर लेट) | `news_bot.py`: लंबा न्यूज़ वीडियो + थंबनेल → YouTube |
 | `reels-bot.yml` (SG News18 - Reels Maker) | सिर्फ़ `workflow_dispatch` (`article_url`); रिपो में कोई cron नहीं, तो ऑटो ट्रिगर बाहर से होता है या हाथ से | `reels_maker.py`: रील → YouTube + Buffer |
-| `title-doctor.yml` (Title Doctor) | हर 3 घंटे / हाथ से | `title_doctor.py`: 24-72 घंटे पुराने, 50 से कम views वाले public वीडियो के लिए नया title (एक बार); 48 घंटे बाद views की रिपोर्ट (200+ सफल) |
+| `title-doctor.yml` (Title Doctor) | हर 15 मिनट / हाथ से | `title_doctor.py`: नया title जब 1 घंटे पर 50 से कम, 24 घंटे पर 100 से कम, 48 घंटे पर 200 से कम views हों (ज़्यादा से ज़्यादा 3 बार, 72 घंटे तक); आख़िरी बदलाव के 48 घंटे बाद रिपोर्ट |
 | `pages-deploy.yml` | push / हाथ से | GitHub Pages (`index.html`, `sitemap.xml`) |
 
 ## फ़ाइलें
@@ -54,3 +54,4 @@
 - 2026-12-24: Title Doctor अब डिफ़ॉल्ट रूप से auto; record BG Automation dashboard में दिखता है।
 - 2026-12-24: Title Doctor में Gemini के बाद Groq backup जोड़ा।
 - 2026-12-24: Gemini मॉडल का नया क्रम: `gemini-3.5-flash-lite` → `gemini-3.1-flash-lite` → `gemini-3.6-flash`। एक मॉडल सारी keys पर आज़माया जाता है, फिर अगला। workflow में `GEMINI_MODELS` से क्रम बदल सकते हैं। नकली API जवाब से जाँचा; असली रन पर जाँच बाकी।
+- 2026-12-24: Title Doctor का नया नियम: 1 घंटा/50, 24 घंटे/100, 48 घंटे/200; 3 बार तक; नए और बदले title में colon के दोनों तरफ़ space। नकली डेटा से जाँचा।

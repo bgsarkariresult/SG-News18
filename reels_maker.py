@@ -797,7 +797,7 @@ def upload_to_youtube(video_path, title, description=""):
 
         body = {
             "snippet": {
-                "title": title[:100],
+                "title": " ".join(re.sub(r"\s*(?<!\d):\s*|\s*:(?!\d)\s*", " : ", title).split())[:100],
                 "description": description[:5000],
                 "tags": ["Shorts", "News", "Hindi", "Breaking News"],
                 "categoryId": "25"  # News & Politics

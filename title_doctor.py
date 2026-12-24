@@ -1,8 +1,9 @@
 """
 Title Doctor
 ============
-24 घंटे बाद जिस public वीडियो पर 50 से कम views हों, उसका title एक बार बदलता है,
-और बदलने के 48 घंटे बाद views जाँचता है (200+ = सफल)।
+public होने के बाद views कम हों तो title बदलता है (ज़्यादा से ज़्यादा 3 बार):
+  1 घंटे बाद 50 से कम, 24 घंटे बाद 100 से कम, 48 घंटे बाद 200 से कम।
+आख़िरी बदलाव के 48 घंटे बाद views की रिपोर्ट (200+ = सफल)। Thumbnail नहीं बदलता।
 
 TITLE_DOCTOR_MODE:
   dry  (default) -> सिर्फ़ Telegram पर सुझाव, YouTube पर कुछ नहीं बदलता
@@ -27,9 +28,9 @@ MANAGE_SCOPES = {
     "https://www.googleapis.com/auth/youtube.force-ssl",
 }
 
-LOW_VIEWS = 50
+# (public होने के कितने समय बाद, इससे कम views पर title बदलो)
+STAGES = ((timedelta(hours=1), 50), (timedelta(hours=24), 100), (timedelta(hours=48), 200))
 GOOD_VIEWS = 200
-MIN_AGE = timedelta(hours=24)
 MAX_AGE = timedelta(hours=72)  # इससे पुराने वीडियो को नहीं छेड़ते
 FOLLOW_UP = timedelta(hours=48)
 MAX_PER_RUN = 5
@@ -101,18 +102,40 @@ def views_of(video):
     return None if count is None else int(count)
 
 
+def stage_of(age):
+    """उम्र के हिसाब से कौन-सी जाँच (0, 1, 2); 1 घंटे से पहले या 72 घंटे बाद None।"""
+    if age >= MAX_AGE:
+        return None
+    passed = [n for n, (after, _) in enumerate(STAGES) if age >= after]
+    return passed[-1] if passed else None
+
+
+def done_stages(record, video):
+    """इस वीडियो पर किन जाँचों में title बदला जा चुका है।"""
+    if not record or record["status"] == "suggested":
+        return []
+    if "stages" in record:
+        return record["stages"]
+    # पुराने record में stages नहीं: बदलने के समय की उम्र से निकालो
+    old = stage_of(parse_time(record["changed_at"]) - parse_time(video["snippet"]["publishedAt"]))
+    return [] if old is None else [old]
+
+
 def needs_new_title(video, state, now, mode):
     record = state.get(video["id"])
     # dry में एक बार सुझाया हुआ दोबारा न भेजें; auto में उस पर अमल हो सकता है
-    if record and not (mode == "auto" and record["status"] == "suggested"):
+    if record and record["status"] == "suggested" and mode != "auto":
         return False
     if video["status"].get("privacyStatus") != "public":
         return False
     if video["snippet"].get("liveBroadcastContent", "none") != "none":
         return False
     views = views_of(video)
-    age = now - parse_time(video["snippet"]["publishedAt"])
-    return views is not None and views < LOW_VIEWS and MIN_AGE <= age < MAX_AGE
+    stage = stage_of(now - parse_time(video["snippet"]["publishedAt"]))
+    if views is None or stage is None or views >= STAGES[stage][1]:
+        return False
+    done = done_stages(record, video)
+    return not done or stage > max(done)
 
 
 def clean_title(raw, old):
@@ -122,9 +145,15 @@ def clean_title(raw, old):
         return None
     if "#shorts" in old.lower() and "#shorts" not in title.lower():
         title = f"{title[:92].rstrip()} #Shorts"
+    title = tidy(title)
     if len(title) > 100 or title.casefold() == old.casefold():
         return None
     return title
+
+
+def tidy(title):
+    """colon के दोनों तरफ़ space; 10:30 जैसा समय वैसा ही।"""
+    return " ".join(re.sub(r"\s*(?<!\d):\s*|\s*:(?!\d)\s*", " : ", title).split())
 
 
 def hide_keys(text):
@@ -168,7 +197,7 @@ def ai_sources():
             yield f"Groq {model}", partial(ask_groq, key, model)
 
 
-def new_title(snippet):
+def new_title(snippet, tried=()):
     """AI से नया title; न बने तो None (तब कुछ नहीं बदलता)।"""
     old = snippet["title"]
     prompt = (
@@ -176,12 +205,13 @@ def new_title(snippet):
         "एक बेहतर, साफ़ और खोजने लायक title लिखो।\n"
         "नियम: सिर्फ़ वही तथ्य जो पुराने title या description में हैं; भ्रामक या बढ़ा-चढ़ाकर कुछ नहीं; description में न हो तो कोई list, cutoff, link या PDF देने का वादा मत करो; "
         "भाषा और लिपि पुराने title जैसी; 90 अक्षर से छोटा; जवाब में सिर्फ़ title।\n\n"
+        f"पहले आज़माए title (इनसे साफ़ अलग लिखो): {' | '.join(tried)}\n"
         f"पुराना title: {old}\n\nDescription:\n{snippet.get('description', '')[:1500]}"
     )
     for name, ask in ai_sources():
         try:
             title = clean_title(ask(prompt), old)
-            if title:
+            if title and title not in tried:
                 return title
         except Exception as e:  # noqa: BLE001
             print(f"{name} नाकाम:", type(e).__name__, hide_keys(str(e))[:200])
@@ -218,19 +248,30 @@ def follow_up(youtube, state, now):
 def run(youtube, now, mode, make_title=new_title):
     state = load_state()
     follow_up(youtube, state, now)
-    low = [v for v in recent_videos(youtube) if needs_new_title(v, state, now, mode)]
+    videos = recent_videos(youtube)
+    low = [v for v in videos if needs_new_title(v, state, now, mode)]
     for video in low[:MAX_PER_RUN]:
         vid, old = video["id"], video["snippet"]["title"]
-        record = state.get(vid)
-        title = (record or {}).get("new_title") or make_title(video["snippet"])
+        record = state.get(vid) or {}
+        history = record.get("history") or [t for t in (record.get("old_title"),) if t]
+        if record.get("status") == "suggested":
+            title, history = record["new_title"], []
+        else:
+            title = make_title(video["snippet"], tried=history + [old])
         if not title:
             continue
         views = views_of(video)
-        entry = {"old_title": old, "new_title": title, "views_before": views}
+        stage = stage_of(now - parse_time(video["snippet"]["publishedAt"]))
+        fresh = record.get("status") in (None, "suggested")
+        # old_title और views_before पहली बार वाले ही रहें (dashboard इन्हें दिखाता है)
+        entry = {"old_title": old if fresh else record["old_title"], "new_title": title,
+                 "views_before": views if fresh else record["views_before"]}
         if mode == "auto":
+            done = done_stages(record, video)
             change_title(youtube, video, title)
-            entry.update(status="changed", changed_at=now.isoformat())
-            head = "✏️ Title बदल दिया"
+            entry.update(status="changed", changed_at=now.isoformat(), stages=done + [stage],
+                         history=(history or [old]) + [title])
+            head = f"✏️ Title बदल दिया ({len(entry['stages'])}/3)"
         else:
             entry.update(status="suggested", suggested_at=now.isoformat())
             head = "💡 सुझाव (dry run, कुछ बदला नहीं)"

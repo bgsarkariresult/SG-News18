@@ -3,7 +3,7 @@ name: SG News18 - Title Doctor
 on:
   workflow_dispatch:
   schedule:
-    - cron: "23 */3 * * *"
+    - cron: "*/15 * * * *"
 
 permissions:
   contents: write
