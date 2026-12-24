@@ -1,0 +1,219 @@
+"""
+Title Doctor
+============
+24 घंटे बाद जिस public वीडियो पर 50 से कम views हों, उसका title एक बार बदलता है,
+और बदलने के 48 घंटे बाद views जाँचता है (200+ = सफल)।
+
+TITLE_DOCTOR_MODE:
+  dry  (default) -> सिर्फ़ Telegram पर सुझाव, YouTube पर कुछ नहीं बदलता
+  auto           -> title सच में बदलता है
+
+रिकॉर्ड title_state.json में रहता है।
+"""
+
+import json
+import os
+import re
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import requests
+
+STATE_FILE = Path("title_state.json")
+TOKEN_FILE = "token.json"
+MANAGE_SCOPES = {
+    "https://www.googleapis.com/auth/youtube",
+    "https://www.googleapis.com/auth/youtube.force-ssl",
+}
+
+LOW_VIEWS = 50
+GOOD_VIEWS = 200
+MIN_AGE = timedelta(hours=24)
+MAX_AGE = timedelta(hours=72)  # इससे पुराने वीडियो को नहीं छेड़ते
+FOLLOW_UP = timedelta(hours=48)
+MAX_PER_RUN = 5
+
+
+def send_telegram(text):
+    token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    chat = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+    print(text)
+    if not token or not chat:
+        return
+    try:
+        requests.post(f"https://api.telegram.org/bot{token}/sendMessage",
+                      data={"chat_id": chat, "text": text}, timeout=20)
+    except Exception as e:  # noqa: BLE001
+        print("Telegram नहीं गया:", type(e).__name__)
+
+
+def load_state():
+    if STATE_FILE.exists():
+        return json.loads(STATE_FILE.read_text(encoding="utf-8"))
+    return {}
+
+
+def save_state(state):
+    STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def parse_time(text):
+    return datetime.fromisoformat(text.replace("Z", "+00:00"))
+
+
+def youtube_client():
+    """YouTube client, या None अगर token में title बदलने की अनुमति न हो।"""
+    from google.auth.transport.requests import Request
+    from google.oauth2.credentials import Credentials
+    from googleapiclient.discovery import build
+
+    creds = Credentials.from_authorized_user_file(TOKEN_FILE)
+    creds.refresh(Request())
+    info = requests.get("https://oauth2.googleapis.com/tokeninfo",
+                        params={"access_token": creds.token}, timeout=15).json()
+    if not MANAGE_SCOPES & set(info.get("scope", "").split()):
+        return None
+    return build("youtube", "v3", credentials=creds)
+
+
+def recent_videos(youtube):
+    """चैनल के आख़िरी 50 uploads (Shorts और long दोनों)।"""
+    channel = youtube.channels().list(part="contentDetails", mine=True).execute()
+    playlist = channel["items"][0]["contentDetails"]["relatedPlaylists"]["uploads"]
+    page = youtube.playlistItems().list(part="contentDetails", playlistId=playlist, maxResults=50).execute()
+    ids = [i["contentDetails"]["videoId"] for i in page.get("items", [])]
+    return fetch(youtube, ids)
+
+
+def fetch(youtube, ids):
+    videos = []
+    for start in range(0, len(ids), 50):
+        res = youtube.videos().list(part="snippet,status,statistics",
+                                    id=",".join(ids[start:start + 50])).execute()
+        videos += res.get("items", [])
+    return videos
+
+
+def views_of(video):
+    """views छिपे या न मिले हों तो None (तब कोई फ़ैसला नहीं)।"""
+    count = video.get("statistics", {}).get("viewCount")
+    return None if count is None else int(count)
+
+
+def needs_new_title(video, state, now, mode):
+    record = state.get(video["id"])
+    # dry में एक बार सुझाया हुआ दोबारा न भेजें; auto में उस पर अमल हो सकता है
+    if record and not (mode == "auto" and record["status"] == "suggested"):
+        return False
+    if video["status"].get("privacyStatus") != "public":
+        return False
+    if video["snippet"].get("liveBroadcastContent", "none") != "none":
+        return False
+    views = views_of(video)
+    age = now - parse_time(video["snippet"]["publishedAt"])
+    return views is not None and views < LOW_VIEWS and MIN_AGE <= age < MAX_AGE
+
+
+def clean_title(raw, old):
+    lines = (raw or "").strip().splitlines()
+    title = re.sub(r"[<>]", "", lines[0] if lines else "").strip().strip("\"'*` ").strip()
+    if not title:
+        return None
+    if "#shorts" in old.lower() and "#shorts" not in title.lower():
+        title = f"{title[:92].rstrip()} #Shorts"
+    if len(title) > 100 or title.casefold() == old.casefold():
+        return None
+    return title
+
+
+def new_title(snippet):
+    """Gemini से नया title; न बने तो None (तब कुछ नहीं बदलता)।"""
+    from google import genai
+
+    old = snippet["title"]
+    prompt = (
+        "तुम हिंदी न्यूज़ चैनल के YouTube title लेखक हो। नीचे वाले वीडियो पर views कम हैं। "
+        "एक बेहतर, साफ़ और खोजने लायक title लिखो।\n"
+        "नियम: सिर्फ़ वही तथ्य जो पुराने title या description में हैं; भ्रामक या बढ़ा-चढ़ाकर कुछ नहीं; "
+        "भाषा और लिपि पुराने title जैसी; 90 अक्षर से छोटा; जवाब में सिर्फ़ title।\n\n"
+        f"पुराना title: {old}\n\nDescription:\n{snippet.get('description', '')[:1500]}"
+    )
+    model = os.getenv("GEMINI_MODEL_NAME", "gemini-3.6-flash")
+    for n in (1, 2, 3):
+        key = os.getenv(f"GEMINI_API_KEY_{n}", "").strip()
+        if not key:
+            continue
+        try:
+            reply = genai.Client(api_key=key).models.generate_content(model=model, contents=prompt)
+            title = clean_title(reply.text, old)
+            if title:
+                return title
+        except Exception as e:  # noqa: BLE001
+            print(f"Gemini key {n} नाकाम:", type(e).__name__)
+    return None
+
+
+def change_title(youtube, video, title):
+    # update में जो field न भेजें वह मिट सकती है, इसलिए पुरानी सब साथ भेजते हैं
+    old = video["snippet"]
+    snippet = {k: old[k] for k in ("description", "tags", "categoryId", "defaultLanguage",
+                                   "defaultAudioLanguage") if k in old}
+    snippet["title"] = title
+    youtube.videos().update(part="snippet", body={"id": video["id"], "snippet": snippet}).execute()
+
+
+def follow_up(youtube, state, now):
+    due = [vid for vid, r in state.items()
+           if r["status"] == "changed" and now - parse_time(r["changed_at"]) >= FOLLOW_UP]
+    if not due:
+        return
+    found = {v["id"]: v for v in fetch(youtube, due)}
+    for vid in due:
+        record = state[vid]
+        views = views_of(found[vid]) if vid in found else None
+        record.update(status="checked", checked_at=now.isoformat(), views_after=views)
+        save_state(state)
+        if views is None:
+            continue
+        verdict = "✅ सफल" if views >= GOOD_VIEWS else "➖ 200 से कम"
+        send_telegram(f"📊 48 घंटे बाद: {verdict}\n{record['new_title']}\n"
+                      f"views: {record['views_before']} → {views}\nhttps://youtu.be/{vid}")
+
+
+def run(youtube, now, mode, make_title=new_title):
+    state = load_state()
+    follow_up(youtube, state, now)
+    low = [v for v in recent_videos(youtube) if needs_new_title(v, state, now, mode)]
+    for video in low[:MAX_PER_RUN]:
+        vid, old = video["id"], video["snippet"]["title"]
+        record = state.get(vid)
+        title = (record or {}).get("new_title") or make_title(video["snippet"])
+        if not title:
+            continue
+        views = views_of(video)
+        entry = {"old_title": old, "new_title": title, "views_before": views}
+        if mode == "auto":
+            change_title(youtube, video, title)
+            entry.update(status="changed", changed_at=now.isoformat())
+            head = "✏️ Title बदल दिया"
+        else:
+            entry.update(status="suggested", suggested_at=now.isoformat())
+            head = "💡 सुझाव (dry run, कुछ बदला नहीं)"
+        state[vid] = entry
+        save_state(state)
+        send_telegram(f"{head}\nviews: {views}\nपुराना: {old}\nनया: {title}\nhttps://youtu.be/{vid}")
+    print(f"कम views वाले वीडियो: {len(low)}")
+
+
+def main():
+    mode = "auto" if os.getenv("TITLE_DOCTOR_MODE", "").strip().lower() == "auto" else "dry"
+    youtube = youtube_client()
+    if youtube is None:
+        send_telegram("❌ Title Doctor: YT_TOKEN_JSON में title बदलने की अनुमति (youtube scope) नहीं है।\n"
+                      "PC पर get_token.py चलाकर नया token बनाएँ और GitHub secret YT_TOKEN_JSON में डालें।")
+        raise SystemExit(1)
+    run(youtube, datetime.now(timezone.utc), mode)
+
+
+if __name__ == "__main__":
+    main()

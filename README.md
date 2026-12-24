@@ -8,6 +8,7 @@
 |---|---|---|
 | `news-bot.yml` (SG News18 - Auto Video Bot) | हाथ से (`article_url`) या हर 5 मिनट का cron जो Telegram में आया लिंक उठाता है (GitHub cron अक्सर लेट) | `news_bot.py`: लंबा न्यूज़ वीडियो + थंबनेल → YouTube |
 | `reels-bot.yml` (SG News18 - Reels Maker) | सिर्फ़ `workflow_dispatch` (`article_url`); रिपो में कोई cron नहीं, तो ऑटो ट्रिगर बाहर से होता है या हाथ से | `reels_maker.py`: रील → YouTube + Buffer |
+| `title-doctor.yml` (Title Doctor) | हर 3 घंटे / हाथ से | `title_doctor.py`: 24-72 घंटे पुराने, 50 से कम views वाले public वीडियो के लिए नया title (एक बार); 48 घंटे बाद views की रिपोर्ट (200+ सफल) |
 | `pages-deploy.yml` | push / हाथ से | GitHub Pages (`index.html`, `sitemap.xml`) |
 
 ## फ़ाइलें
@@ -21,6 +22,12 @@
 | `buffer_publisher.py` | रील को GitHub Release में डालकर Buffer से Instagram/Facebook पर भेजता है (आख़िरी 20 releases रखता है) |
 | `kokoro_voice.py` | मुख्य आवाज़ (Kokoro), backup Edge TTS |
 | `telegram_check.py` | Telegram से लिंक लेना; offset `.telegram_offset` में |
+
+## Title Doctor
+
+- डिफ़ॉल्ट **dry run**: सिर्फ़ Telegram पर सुझाव। सच में बदलने के लिए Settings → Secrets and variables → Actions → Variables में `TITLE_DOCTOR_MODE` = `auto`।
+- `YT_TOKEN_JSON` में `youtube` scope चाहिए। न हो तो PC पर `get_token.py` चलाकर नया token बनाएँ।
+- सिर्फ़ title बदलता है (Shorts और long दोनों)। रिकॉर्ड `title_state.json` में।
 
 ## AI और आवाज़
 
@@ -42,3 +49,4 @@
 
 - 2026-12-22: README लिखा (कोड पढ़कर)। रिपो में अभी कोई ऑटो-शेड्यूल/स्लॉट सिस्टम नहीं है।
 - 2026-12-22: `static.yml` हटाई। वह "Sync Dashboard" नाम से हर 5 मिनट `sync.py` चलाती थी, जो इस रिपो में नहीं है, इसलिए हर रन फेल होता था। Pages deploy `pages-deploy.yml` से होती है।
+- 2026-12-24: Title Doctor जोड़ा (`title_doctor.py`, `title-doctor.yml`, `get_token.py`), डिफ़ॉल्ट dry run।
