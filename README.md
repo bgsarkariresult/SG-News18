@@ -50,3 +50,4 @@
 - 2026-12-22: README लिखा (कोड पढ़कर)। रिपो में अभी कोई ऑटो-शेड्यूल/स्लॉट सिस्टम नहीं है।
 - 2026-12-22: `static.yml` हटाई। वह "Sync Dashboard" नाम से हर 5 मिनट `sync.py` चलाती थी, जो इस रिपो में नहीं है, इसलिए हर रन फेल होता था। Pages deploy `pages-deploy.yml` से होती है।
 - 2026-12-24: Title Doctor जोड़ा (`title_doctor.py`, `title-doctor.yml`, `get_token.py`), डिफ़ॉल्ट dry run।
+- 2026-12-24: Title Doctor में Gemini client पहले ही बंद हो जाने वाली गड़बड़ी (`RuntimeError`) ठीक की।

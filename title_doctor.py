@@ -144,12 +144,14 @@ def new_title(snippet):
         if not key:
             continue
         try:
-            reply = genai.Client(api_key=key).models.generate_content(model=model, contents=prompt)
+            # client को variable में रखना ज़रूरी: वरना request से पहले ही बंद हो जाता है
+            client = genai.Client(api_key=key)
+            reply = client.models.generate_content(model=model, contents=prompt)
             title = clean_title(reply.text, old)
             if title:
                 return title
         except Exception as e:  # noqa: BLE001
-            print(f"Gemini key {n} नाकाम:", type(e).__name__)
+            print(f"Gemini key {n} नाकाम:", type(e).__name__, str(e).replace(key, "***")[:200])
     return None
 
 
