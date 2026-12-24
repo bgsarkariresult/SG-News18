@@ -31,7 +31,7 @@
 
 ## AI और आवाज़
 
-स्क्रिप्ट: Gemini (3 keys, मॉडल `GEMINI_MODEL_NAME`, workflow में `gemini-3.6-flash`) → Groq backup। आवाज़: Kokoro → Edge TTS।
+स्क्रिप्ट: Gemini (3 keys, मॉडल क्रम `GEMINI_MODELS`: `gemini-3.5-flash-lite` → `gemini-3.1-flash-lite` → `gemini-3.6-flash`) → Groq backup। आवाज़: Kokoro → Edge TTS।
 
 ## Secrets (सिर्फ़ नाम)
 
@@ -53,3 +53,4 @@
 - 2026-12-24: Title Doctor में Gemini client पहले ही बंद हो जाने वाली गड़बड़ी (`RuntimeError`) ठीक की।
 - 2026-12-24: Title Doctor अब डिफ़ॉल्ट रूप से auto; record BG Automation dashboard में दिखता है।
 - 2026-12-24: Title Doctor में Gemini के बाद Groq backup जोड़ा।
+- 2026-12-24: Gemini मॉडल का नया क्रम: `gemini-3.5-flash-lite` → `gemini-3.1-flash-lite` → `gemini-3.6-flash`। एक मॉडल सारी keys पर आज़माया जाता है, फिर अगला। workflow में `GEMINI_MODELS` से क्रम बदल सकते हैं। नकली API जवाब से जाँचा; असली रन पर जाँच बाकी।

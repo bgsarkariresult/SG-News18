@@ -206,11 +206,10 @@ def generate_teen_friendly_script(article_text):
     raw_text = None
 
     # 1. Primary: Gemini (keys rotate: KEY_1 -> KEY_2 -> KEY_3)
-    active_gemini_models = [os.getenv("GEMINI_MODEL_NAME", "gemini-3.6-flash"), 'gemini-3.7-flash']
-    active_gemini_models = list(dict.fromkeys(m for m in active_gemini_models if m))
+    active_gemini_models = [m.strip() for m in (os.getenv("GEMINI_MODELS") or "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.6-flash").split(",") if m.strip()]
 
-    for key_label, gclient in GEMINI_CLIENTS:
-        for model_name in active_gemini_models:
+    for model_name in active_gemini_models:
+        for key_label, gclient in GEMINI_CLIENTS:
             try:
                 print(f"🔄 Trying Gemini {key_label} - {model_name}...")
                 response = gclient.models.generate_content(model=model_name, contents=prompt)
@@ -364,9 +363,9 @@ def pick_relevant_image(cand_paths, keyword, scene_text, context=""):
         'Reply ONLY with JSON: {"best": <index of the closest candidate>, "match": <0-10, 10 = exactly right, '
         '0 = completely unrelated>, "reason": "short"}'
     )
-    models = list(dict.fromkeys([os.getenv("GEMINI_MODEL_NAME", "gemini-3.6-flash"), "gemini-3.7-flash"]))
-    for key_label, gclient in GEMINI_CLIENTS:
-        for model_name in models:
+    models = [m.strip() for m in (os.getenv("GEMINI_MODELS") or "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.6-flash").split(",") if m.strip()]
+    for model_name in models:
+        for key_label, gclient in GEMINI_CLIENTS:
             try:
                 resp = gclient.models.generate_content(model=model_name, contents=[instruction] + parts)
                 m = re.search(r"\{.*\}", (resp.text or ""), re.DOTALL)

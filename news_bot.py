@@ -47,7 +47,7 @@ GEMINI_API_KEYS = [k for k in GEMINI_API_KEYS if k]
 if not GEMINI_API_KEYS:
     print("⚠️ Warning: Koi bhi GEMINI_API_KEY_1/2/3 nahi mila. GitHub Secrets check karo!")
 
-GEMINI_MODELS = [os.getenv("GEMINI_MODEL_NAME", "gemini-3.6-flash")]
+GEMINI_MODELS = [m.strip() for m in (os.getenv("GEMINI_MODELS") or "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.6-flash").split(",") if m.strip()]
 
 GEMINI_CLIENTS = []
 for idx, key in enumerate(GEMINI_API_KEYS, start=1):
@@ -317,6 +317,8 @@ FULL ARTICLE CONTENT:
 
                     except Exception as e:
                         print(f"⚠️ Gemini {key_label} ({model}) Attempt {attempt} failed ({e}).")
+                        if "429" in str(e) or "404" in str(e):   # quota ख़त्म / मॉडल बंद: तुरंत अगला
+                            break
                         time.sleep(2 ** attempt)
 
                 print(f"➡️ {key_label} fail ho gayi, agli key try kar rahe hain...")

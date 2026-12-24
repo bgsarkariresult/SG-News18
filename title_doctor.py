@@ -134,12 +134,15 @@ def hide_keys(text):
     return text
 
 
-def ask_gemini(key, prompt):
+def gemini_models():
+    return [m.strip() for m in (os.getenv("GEMINI_MODELS") or "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.6-flash").split(",") if m.strip()]
+
+
+def ask_gemini(model, key, prompt):
     from google import genai
 
     # client को variable में रखना ज़रूरी: वरना request से पहले ही बंद हो जाता है
     client = genai.Client(api_key=key)
-    model = os.getenv("GEMINI_MODEL_NAME", "gemini-3.6-flash")
     return client.models.generate_content(model=model, contents=prompt).text
 
 
@@ -154,10 +157,11 @@ def ask_groq(key, model, prompt):
 
 def ai_sources():
     """पहले Gemini की तीनों keys, फिर Groq backup।"""
-    for n in (1, 2, 3):
-        key = os.getenv(f"GEMINI_API_KEY_{n}", "").strip()
-        if key:
-            yield f"Gemini key {n}", partial(ask_gemini, key)
+    for model in gemini_models():
+        for n in (1, 2, 3):
+            key = os.getenv(f"GEMINI_API_KEY_{n}", "").strip()
+            if key:
+                yield f"Gemini key {n} {model}", partial(ask_gemini, model, key)
     key = os.getenv("GROQ_API_KEY", "").strip()
     if key:
         for model in ("openai/gpt-oss-120b", "qwen/qwen3.8-27b"):
