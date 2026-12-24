@@ -52,3 +52,4 @@
 - 2026-12-24: Title Doctor जोड़ा (`title_doctor.py`, `title-doctor.yml`, `get_token.py`), डिफ़ॉल्ट dry run।
 - 2026-12-24: Title Doctor में Gemini client पहले ही बंद हो जाने वाली गड़बड़ी (`RuntimeError`) ठीक की।
 - 2026-12-24: Title Doctor अब डिफ़ॉल्ट रूप से auto; record BG Automation dashboard में दिखता है।
+- 2026-12-24: Title Doctor में Gemini के बाद Groq backup जोड़ा।

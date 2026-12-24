@@ -15,6 +15,7 @@ import json
 import os
 import re
 from datetime import datetime, timedelta, timezone
+from functools import partial
 from pathlib import Path
 
 import requests
@@ -126,32 +127,60 @@ def clean_title(raw, old):
     return title
 
 
-def new_title(snippet):
-    """Gemini से नया title; न बने तो None (तब कुछ नहीं बदलता)।"""
+def hide_keys(text):
+    for name, value in os.environ.items():
+        if "API_KEY" in name and value.strip():
+            text = text.replace(value.strip(), "***")
+    return text
+
+
+def ask_gemini(key, prompt):
     from google import genai
 
+    # client को variable में रखना ज़रूरी: वरना request से पहले ही बंद हो जाता है
+    client = genai.Client(api_key=key)
+    model = os.getenv("GEMINI_MODEL_NAME", "gemini-3.6-flash")
+    return client.models.generate_content(model=model, contents=prompt).text
+
+
+def ask_groq(key, model, prompt):
+    res = requests.post("https://api.groq.com/openai/v1/chat/completions",
+                        headers={"Authorization": f"Bearer {key}"},
+                        json={"model": model, "messages": [{"role": "user", "content": prompt}]},
+                        timeout=60)
+    res.raise_for_status()
+    return res.json()["choices"][0]["message"]["content"]
+
+
+def ai_sources():
+    """पहले Gemini की तीनों keys, फिर Groq backup।"""
+    for n in (1, 2, 3):
+        key = os.getenv(f"GEMINI_API_KEY_{n}", "").strip()
+        if key:
+            yield f"Gemini key {n}", partial(ask_gemini, key)
+    key = os.getenv("GROQ_API_KEY", "").strip()
+    if key:
+        for model in ("openai/gpt-oss-120b", "qwen/qwen3.8-27b"):
+            yield f"Groq {model}", partial(ask_groq, key, model)
+
+
+def new_title(snippet):
+    """AI से नया title; न बने तो None (तब कुछ नहीं बदलता)।"""
     old = snippet["title"]
     prompt = (
         "तुम हिंदी न्यूज़ चैनल के YouTube title लेखक हो। नीचे वाले वीडियो पर views कम हैं। "
         "एक बेहतर, साफ़ और खोजने लायक title लिखो।\n"
-        "नियम: सिर्फ़ वही तथ्य जो पुराने title या description में हैं; भ्रामक या बढ़ा-चढ़ाकर कुछ नहीं; "
+        "नियम: सिर्फ़ वही तथ्य जो पुराने title या description में हैं; भ्रामक या बढ़ा-चढ़ाकर कुछ नहीं; description में न हो तो कोई list, cutoff, link या PDF देने का वादा मत करो; "
         "भाषा और लिपि पुराने title जैसी; 90 अक्षर से छोटा; जवाब में सिर्फ़ title।\n\n"
         f"पुराना title: {old}\n\nDescription:\n{snippet.get('description', '')[:1500]}"
     )
-    model = os.getenv("GEMINI_MODEL_NAME", "gemini-3.6-flash")
-    for n in (1, 2, 3):
-        key = os.getenv(f"GEMINI_API_KEY_{n}", "").strip()
-        if not key:
-            continue
+    for name, ask in ai_sources():
         try:
-            # client को variable में रखना ज़रूरी: वरना request से पहले ही बंद हो जाता है
-            client = genai.Client(api_key=key)
-            reply = client.models.generate_content(model=model, contents=prompt)
-            title = clean_title(reply.text, old)
+            title = clean_title(ask(prompt), old)
             if title:
                 return title
         except Exception as e:  # noqa: BLE001
-            print(f"Gemini key {n} नाकाम:", type(e).__name__, str(e).replace(key, "***")[:200])
+            print(f"{name} नाकाम:", type(e).__name__, hide_keys(str(e))[:200])
     return None
 
 
