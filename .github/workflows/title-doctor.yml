@@ -33,8 +33,8 @@ jobs:
 
       - name: Title जाँचो
         env:
-          # Repo Settings > Variables में TITLE_DOCTOR_MODE = auto करने पर ही title बदलेगा
-          TITLE_DOCTOR_MODE: ${{ vars.TITLE_DOCTOR_MODE }}
+          # title अपने आप बदलता है; रोकना हो तो Repo Variables में TITLE_DOCTOR_MODE = dry
+          TITLE_DOCTOR_MODE: ${{ vars.TITLE_DOCTOR_MODE || 'auto' }}
           GEMINI_API_KEY_1: ${{ secrets.GEMINI_API_KEY_1 }}
           GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
           GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}

@@ -25,7 +25,7 @@
 
 ## Title Doctor
 
-- डिफ़ॉल्ट **dry run**: सिर्फ़ Telegram पर सुझाव। सच में बदलने के लिए Settings → Secrets and variables → Actions → Variables में `TITLE_DOCTOR_MODE` = `auto`।
+- डिफ़ॉल्ट **auto**: title अपने आप बदलता है। सिर्फ़ सुझाव चाहिए तो Settings → Secrets and variables → Actions → Variables में `TITLE_DOCTOR_MODE` = `dry`।
 - `YT_TOKEN_JSON` में `youtube` scope चाहिए। न हो तो PC पर `get_token.py` चलाकर नया token बनाएँ।
 - सिर्फ़ title बदलता है (Shorts और long दोनों)। रिकॉर्ड `title_state.json` में।
 
@@ -51,3 +51,4 @@
 - 2026-12-22: `static.yml` हटाई। वह "Sync Dashboard" नाम से हर 5 मिनट `sync.py` चलाती थी, जो इस रिपो में नहीं है, इसलिए हर रन फेल होता था। Pages deploy `pages-deploy.yml` से होती है।
 - 2026-12-24: Title Doctor जोड़ा (`title_doctor.py`, `title-doctor.yml`, `get_token.py`), डिफ़ॉल्ट dry run।
 - 2026-12-24: Title Doctor में Gemini client पहले ही बंद हो जाने वाली गड़बड़ी (`RuntimeError`) ठीक की।
+- 2026-12-24: Title Doctor अब डिफ़ॉल्ट रूप से auto; record BG Automation dashboard में दिखता है।
