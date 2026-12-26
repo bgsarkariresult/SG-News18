@@ -891,7 +891,7 @@ def main():
     output_mp4 = os.path.join(OUTPUT_DIR, f"News_Reel_{time.strftime('%Y%m%d_%H%M%S')}.mp4")
     reel_video = reel_editing.build_reel(
         audio_file, chunk_infos, scenes, images, kw_to_path, output_mp4,
-        bg_url=(BG_SITE_URL or url), speed=1.0)
+        bg_url=(BG_SITE_URL or url), speed=1.0, hook_text=yt_title)
 
     print("\n🎉 SUCCESS! Reel ban gayi.")
     print(f"Reel: {os.path.abspath(reel_video)}")

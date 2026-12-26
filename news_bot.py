@@ -777,7 +777,8 @@ def build_edited_video(audio_file, chunk_infos, ai_data, script_text, post_url, 
     reel_editing.build_reel(
         audio_file, chunk_infos, scenes, images, kw_to_path, video_file,
         bg_video=(web_clip_path if bg_ok else None), bg_skip=LAST_REC_SKIP,
-        speed=1.0, work_dir="long_work")   # speed awaaz banate waqt lag chuki hai
+        speed=1.0, work_dir="long_work",   # speed awaaz banate waqt lag chuki hai
+        hook_text=title)
     return os.path.exists(video_file)
 
 

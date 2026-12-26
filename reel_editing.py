@@ -27,6 +27,8 @@ import unicodedata
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, features
 
+from spoken_words import WORDS
+
 # moviepy 1.0.3 + Pillow>=10 compatibility (Image.ANTIALIAS hata diya gaya hai)
 if not hasattr(Image, "ANTIALIAS"):
     Image.ANTIALIAS = Image.LANCZOS
@@ -51,8 +53,9 @@ CAPTION_FONT_SIZE = 80
 CAPTION_WORDS_PER_LINE = 3
 CAPTION_MARGIN = 60
 CAPTION_STROKE = 7
-CAPTION_ACTIVE_BG = (255, 214, 0, 255)   # bola ja raha shabd: peela box
-CAPTION_ACTIVE_FG = (0, 0, 0, 255)       # ... us par kala text
+CAPTION_ACTIVE_BG = (220, 24, 40, 255)   # bola ja raha shabd: laal box
+CAPTION_BOX_BG = (12, 16, 32, 215)       # poori line ke peeche gehra box
+CAPTION_ACTIVE_FG = (255, 255, 255, 255) # ... us par safed text
 CAPTION_TEXT = (255, 255, 255, 255)
 # Caption ki lipi: "hinglish" (Roman, default) ya "hindi" (Devanagari)
 CAPTION_SCRIPT = os.getenv("REEL_CAPTION_SCRIPT", "hinglish").strip().lower()
@@ -553,15 +556,15 @@ def render_caption(tokens, active, font):
     total_h = line_h + 2 * (pad_y + st)
     img = Image.new("RGBA", (total_w, total_h), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
+    d.rounded_rectangle([0, 0, total_w - 1, total_h - 1], radius=30, fill=CAPTION_BOX_BG)
     x, y = pad_x + st, pad_y + st
     for i, t in enumerate(tokens):
         if i == active:
             d.rounded_rectangle([x - 12, y - 4, x + widths[i] + 12, y + line_h + 4],
-                                radius=24, fill=CAPTION_ACTIVE_BG)
+                                radius=18, fill=CAPTION_ACTIVE_BG)
             d.text((x, y), t, font=font, fill=CAPTION_ACTIVE_FG)
         else:
-            d.text((x, y), t, font=font, fill=CAPTION_TEXT,
-                   stroke_width=st, stroke_fill=(0, 0, 0, 255))
+            d.text((x, y), t, font=font, fill=CAPTION_TEXT)
         x += widths[i] + space
     return np.array(img, dtype="uint8")
 
@@ -640,6 +643,75 @@ def _flash_clip(at):
     mask = VideoClip(mask_frame, ismask=True, duration=d)
     clip = VideoClip(lambda t: white, duration=d).set_mask(mask)
     return clip.set_start(max(at - d / 2, 0))
+
+
+# ==========================================
+# HOOK (pehle 2.5 second) + CLICK awaaz
+# ==========================================
+HOOK_SEC = 2.5
+HOOK_MAX_WORDS = 14
+HOOK_MAX_LINES = 5
+
+
+def hook_words(title):
+    """Title se hashtag/emoji hata kar chhota Hinglish hook."""
+    text = re.split(r"\||\n", str(title or ""))[0]
+    text = re.sub(r"#\w+", " ", text)
+    text = text.replace("₹", "Rs ")       # kuch font me ₹ ka akshar nahi hota
+    for english, hindi in WORDS.items():      # लॉन्च -> launch (lonch nahi)
+        if " " not in hindi:
+            text = re.sub(rf"(?<!\S){hindi}(?=$|[\s,:!?.])", english, text)
+    text = devanagari_to_hinglish(text)
+    text = re.sub(r"[^A-Za-z0-9 !?.,:'%₹&-]+", " ", text)
+    return " ".join(text.split()[:HOOK_MAX_WORDS])
+
+
+def build_hook_clip(text):
+    from moviepy.editor import ImageClip
+    words = hook_words(text).upper().split()
+    size = int(min(W, H) * 0.11)
+    while True:                              # lamba title ho to akshar chhote karo
+        font = _load_font(size, "latin")
+        lines, cur = [], ""
+        for word in words:
+            trial = f"{cur} {word}".strip()
+            if cur and font.getlength(trial) > W * 0.82:
+                lines.append(cur)
+                cur = word
+            else:
+                cur = trial
+        lines.append(cur)
+        if len(lines) <= HOOK_MAX_LINES or size <= 50:
+            break
+        size -= 6
+    if not lines[0]:
+        return []
+    line_h = sum(font.getmetrics()) + 16
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    y = (H - line_h * len(lines)) // 2
+    for n, line in enumerate(lines):
+        tw = font.getlength(line)
+        d.text(((W - tw) / 2, y + n * line_h), line, font=font,
+               fill=(255, 214, 0, 255) if n % 2 == 0 else (255, 255, 255, 255),
+               stroke_width=5, stroke_fill=(0, 0, 0, 255))
+    d.rectangle([W * 0.3, y - 40, W * 0.7, y - 22], fill=(220, 24, 40, 255))
+    clip = ImageClip(np.array(img)).set_duration(HOOK_SEC)
+    scale = lambda t: 1.18 - 0.18 * _ease(t / 0.45)
+    clip = clip.resize(scale).set_position(("center", "center"))
+    shade = (ImageClip(np.full((H, W, 3), (8, 10, 22), dtype="uint8")).set_duration(HOOK_SEC)
+             .set_opacity(0.78))
+    return [shade.crossfadeout(0.35), clip.crossfadeout(0.35)]
+
+
+def click_sound(volume=0.55, rate=44100):
+    """Chhoti 'click' awaaz code se banti hai (koi file ya copyright nahi)."""
+    from moviepy.audio.AudioClip import AudioArrayClip
+    t = np.arange(int(rate * 0.035)) / rate
+    wave_ = np.sin(2 * np.pi * 1800 * t) * np.exp(-t * 180)
+    wave_ += np.random.default_rng(1).uniform(-1, 1, t.size) * np.exp(-t * 700) * 0.6
+    wave_ = wave_ / np.abs(wave_).max() * volume
+    return AudioArrayClip(np.column_stack([wave_, wave_]), fps=rate)
 
 
 # ==========================================
@@ -742,7 +814,7 @@ def prepare_background_video(raw_path, out_path, start_sec, duration):
 # 6. MAIN BUILDER
 # ==========================================
 def build_reel(audio_path, chunk_infos, scenes, images, kw_to_path, output_mp4,
-               bg_url=None, speed=1.10, work_dir="reel_work", bg_video=None, bg_skip=0.0):
+               bg_url=None, speed=1.10, work_dir="reel_work", bg_video=None, bg_skip=0.0, hook_text=None):
     """bg_video: pehle se bani website recording ka path (to bg_url record nahi hota).
     bg_skip: us recording ke shuru ke itne second (page load) kaat do."""
     from moviepy.editor import (AudioFileClip, VideoFileClip, ImageClip,
@@ -820,6 +892,15 @@ def build_reel(audio_path, chunk_infos, scenes, images, kw_to_path, output_mp4,
         caption_clips = []
 
     layers = bg_layers + scene_clips + flashes + caption_clips
+    if hook_text:
+        try:
+            layers += build_hook_clip(hook_text)
+        except Exception as e:
+            print(f"⚠️ Hook skip: {e}")
+    if n > 1:
+        from moviepy.editor import CompositeAudioClip
+        click = click_sound()
+        audio = CompositeAudioClip([audio] + [click.set_start(b[i]) for i in range(1, n)]).set_duration(total)
     video = (CompositeVideoClip(layers, size=(W, H), bg_color=(0, 0, 0))
              .set_duration(total).set_audio(audio))
     print("🎬 Rendering 9:16 reel...")
