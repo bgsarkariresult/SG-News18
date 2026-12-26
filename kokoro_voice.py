@@ -8,6 +8,8 @@ from pathlib import Path
 import numpy as np
 import requests
 
+from spoken_words import to_spoken
+
 VOICE = os.environ.get("KOKORO_VOICE", "").strip() or "hm_omega"
 MODEL_DIR = Path(os.environ.get("KOKORO_DIR", "").strip() or "models")
 BASE_URL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
@@ -74,7 +76,7 @@ def synthesize(text, output_wav, speed):
     """Poore text ki 16-bit mono WAV banata hai. Fail hone par exception."""
     model = _load_model()
     audio, rate = [], 0
-    for piece in split_pieces(text):
+    for piece in split_pieces(to_spoken(text)):
         samples, rate = model.create(piece, voice=VOICE, speed=speed, lang="hi")
         if len(samples) < rate * 0.1:
             raise RuntimeError(f"Kokoro ne audio nahi diya: {piece[:60]}")

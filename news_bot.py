@@ -74,7 +74,8 @@ else:
 
 SCOPES = ['https://www.googleapis.com/auth/youtube.upload']
 MAX_CHUNK_CHARACTERS = 450   # chhote chunks = captions/scene ki timing zyada sahi (pehle 1000)
-VOICE_SPEED = 1.25   # lambi video ki awaaz ki speed
+VOICE_SPEED = 1.25   # backup awaaz (Edge/gTTS) ki speed
+KOKORO_SPEED = 1.1   # Kokoro awaaz ki speed
 MAX_RETRIES = 2
 
 # website recording ke shuru ke kitne second page-load me gaye (editing me kaat diye jaate hain)
@@ -482,9 +483,10 @@ def generate_male_voice(text, output_audio_path):
     try:
         for idx, chunk in enumerate(chunks, start=1):
             part_filename = os.path.join(temp_dir, f"part_{idx:03d}.wav")
-            kokoro_voice.synthesize(chunk, part_filename, VOICE_SPEED)
+            kokoro_voice.synthesize(chunk, part_filename, KOKORO_SPEED)
             audio_parts.append(part_filename)
-        audio_filter = "highpass=f=60,acompressor=threshold=-18dB:ratio=2.5:attack=10:release=150,loudnorm=I=-16:LRA=11:TP=-1.5"
+        audio_filter = ("highpass=f=70,equalizer=f=180:t=q:w=1:g=2,equalizer=f=3000:t=q:w=1:g=3,deesser,"
+                        "acompressor=threshold=-18dB:ratio=2.5:attack=10:release=150,loudnorm=I=-16:LRA=11:TP=-1.5")
         print(f"✅ Kokoro {kokoro_voice.VOICE}: awaaz ready.")
     except Exception as e:
         # poori awaaz backup se, taaki ek video me do awaazein na hon
