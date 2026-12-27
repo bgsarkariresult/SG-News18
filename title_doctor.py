@@ -2,7 +2,7 @@
 Title Doctor
 ============
 public होने के बाद views कम हों तो title बदलता है (ज़्यादा से ज़्यादा 4 बार):
-  1 घंटे बाद 50 से कम, 24 घंटे बाद 100 से कम, 48 घंटे बाद 200 से कम, 7 दिन बाद 200 से कम।
+  1 घंटे बाद 50 से कम, 24 घंटे बाद 100 से कम, 48 घंटे बाद 200 से कम, 7 से 14 दिन के बीच वाले रविवार को 200 से कम।
 आख़िरी बदलाव के 48 घंटे बाद views की रिपोर्ट (200+ = सफल)। Thumbnail नहीं बदलता।
 
 TITLE_DOCTOR_MODE:
@@ -33,7 +33,7 @@ STAGES = ((timedelta(hours=1), 50), (timedelta(hours=24), 100), (timedelta(hours
           (timedelta(days=7), 200))
 GOOD_VIEWS = 200
 EARLY_END = timedelta(hours=72)  # इसके बाद 7वें दिन तक नहीं छेड़ते
-MAX_AGE = timedelta(days=10)  # इससे पुराने वीडियो को कभी नहीं छेड़ते
+MAX_AGE = timedelta(days=14)  # इससे पुराने वीडियो को कभी नहीं छेड़ते
 FOLLOW_UP = timedelta(hours=48)
 MAX_PER_RUN = 5
 
@@ -112,7 +112,7 @@ def views_of(video):
 
 
 def stage_of(age):
-    """उम्र के हिसाब से कौन-सी जाँच (0-3); 1 घंटे से पहले, 3 से 7 दिन के बीच या 10 दिन बाद None।"""
+    """उम्र के हिसाब से कौन-सी जाँच (0-3); 1 घंटे से पहले, 3 से 7 दिन के बीच या 14 दिन बाद None।"""
     if age >= MAX_AGE or EARLY_END <= age < STAGES[-1][0]:
         return None
     passed = [n for n, (after, _) in enumerate(STAGES) if age >= after]
@@ -130,6 +130,11 @@ def done_stages(record, video):
     return [] if old is None else [old]
 
 
+def is_sunday(now):
+    """7 दिन वाला बदलाव सिर्फ़ रविवार (IST) को।"""
+    return (now + timedelta(hours=5, minutes=30)).weekday() == 6
+
+
 def needs_new_title(video, state, now, mode):
     record = state.get(video["id"])
     # dry में एक बार सुझाया हुआ दोबारा न भेजें; auto में उस पर अमल हो सकता है
@@ -142,6 +147,8 @@ def needs_new_title(video, state, now, mode):
     views = views_of(video)
     stage = stage_of(now - parse_time(video["snippet"]["publishedAt"]))
     if views is None or stage is None or views >= STAGES[stage][1]:
+        return False
+    if stage == len(STAGES) - 1 and not is_sunday(now):
         return False
     done = done_stages(record, video)
     return not done or stage > max(done)
