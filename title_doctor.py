@@ -1,8 +1,8 @@
 """
 Title Doctor
 ============
-public होने के बाद views कम हों तो title बदलता है (ज़्यादा से ज़्यादा 3 बार):
-  1 घंटे बाद 50 से कम, 24 घंटे बाद 100 से कम, 48 घंटे बाद 200 से कम।
+public होने के बाद views कम हों तो title बदलता है (ज़्यादा से ज़्यादा 4 बार):
+  1 घंटे बाद 50 से कम, 24 घंटे बाद 100 से कम, 48 घंटे बाद 200 से कम, 7 दिन बाद 200 से कम।
 आख़िरी बदलाव के 48 घंटे बाद views की रिपोर्ट (200+ = सफल)। Thumbnail नहीं बदलता।
 
 TITLE_DOCTOR_MODE:
@@ -29,9 +29,11 @@ MANAGE_SCOPES = {
 }
 
 # (public होने के कितने समय बाद, इससे कम views पर title बदलो)
-STAGES = ((timedelta(hours=1), 50), (timedelta(hours=24), 100), (timedelta(hours=48), 200))
+STAGES = ((timedelta(hours=1), 50), (timedelta(hours=24), 100), (timedelta(hours=48), 200),
+          (timedelta(days=7), 200))
 GOOD_VIEWS = 200
-MAX_AGE = timedelta(hours=72)  # इससे पुराने वीडियो को नहीं छेड़ते
+EARLY_END = timedelta(hours=72)  # इसके बाद 7वें दिन तक नहीं छेड़ते
+MAX_AGE = timedelta(days=10)  # इससे पुराने वीडियो को कभी नहीं छेड़ते
 FOLLOW_UP = timedelta(hours=48)
 MAX_PER_RUN = 5
 
@@ -79,11 +81,18 @@ def youtube_client():
 
 
 def recent_videos(youtube):
-    """चैनल के आख़िरी 50 uploads (Shorts और long दोनों)।"""
+    """चैनल के आख़िरी 200 uploads तक (7 दिन वाली जाँच के लिए पुराने भी चाहिए)।"""
     channel = youtube.channels().list(part="contentDetails", mine=True).execute()
     playlist = channel["items"][0]["contentDetails"]["relatedPlaylists"]["uploads"]
-    page = youtube.playlistItems().list(part="contentDetails", playlistId=playlist, maxResults=50).execute()
-    ids = [i["contentDetails"]["videoId"] for i in page.get("items", [])]
+    ids, token = [], None
+    for _ in range(4):
+        extra = {"pageToken": token} if token else {}
+        page = youtube.playlistItems().list(part="contentDetails", playlistId=playlist,
+                                            maxResults=50, **extra).execute()
+        ids += [i["contentDetails"]["videoId"] for i in page.get("items", [])]
+        token = page.get("nextPageToken")
+        if not token:
+            break
     return fetch(youtube, ids)
 
 
@@ -103,8 +112,8 @@ def views_of(video):
 
 
 def stage_of(age):
-    """उम्र के हिसाब से कौन-सी जाँच (0, 1, 2); 1 घंटे से पहले या 72 घंटे बाद None।"""
-    if age >= MAX_AGE:
+    """उम्र के हिसाब से कौन-सी जाँच (0-3); 1 घंटे से पहले, 3 से 7 दिन के बीच या 10 दिन बाद None।"""
+    if age >= MAX_AGE or EARLY_END <= age < STAGES[-1][0]:
         return None
     passed = [n for n, (after, _) in enumerate(STAGES) if age >= after]
     return passed[-1] if passed else None
@@ -271,7 +280,7 @@ def run(youtube, now, mode, make_title=new_title):
             change_title(youtube, video, title)
             entry.update(status="changed", changed_at=now.isoformat(), stages=done + [stage],
                          history=(history or [old]) + [title])
-            head = f"✏️ Title बदल दिया ({len(entry['stages'])}/3)"
+            head = f"✏️ Title बदल दिया ({len(entry['stages'])}/4)"
         else:
             entry.update(status="suggested", suggested_at=now.isoformat())
             head = "💡 सुझाव (dry run, कुछ बदला नहीं)"

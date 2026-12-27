@@ -8,7 +8,7 @@
 |---|---|---|
 | `news-bot.yml` (SG News18 - Auto Video Bot) | हाथ से (`article_url`) या हर 5 मिनट का cron जो Telegram में आया लिंक उठाता है (GitHub cron अक्सर लेट) | `news_bot.py`: लंबा न्यूज़ वीडियो + थंबनेल → YouTube |
 | `reels-bot.yml` (SG News18 - Reels Maker) | सिर्फ़ `workflow_dispatch` (`article_url`); रिपो में कोई cron नहीं, तो ऑटो ट्रिगर बाहर से होता है या हाथ से | `reels_maker.py`: रील → YouTube + Buffer |
-| `title-doctor.yml` (Title Doctor) | दिन में 4 बार / हाथ से | `title_doctor.py`: नया title जब 1 घंटे पर 50 से कम, 24 घंटे पर 100 से कम, 48 घंटे पर 200 से कम views हों (ज़्यादा से ज़्यादा 3 बार, 72 घंटे तक); आख़िरी बदलाव के 48 घंटे बाद रिपोर्ट |
+| `title-doctor.yml` (Title Doctor) | दिन में 4 बार / हाथ से | `title_doctor.py`: नया title जब 1 घंटे पर 50 से कम, 24 घंटे पर 100 से कम, 48 घंटे पर 200 से कम views हों (72 घंटे तक 3 बार; 7वें-10वें दिन 200 से कम हों तो चौथी बार); आख़िरी बदलाव के 48 घंटे बाद रिपोर्ट |
 | `pages-deploy.yml` | push / हाथ से | GitHub Pages (`index.html`, `sitemap.xml`) |
 
 ## फ़ाइलें
@@ -59,3 +59,4 @@
 - 2026-12-25: Kokoro आवाज़ सुधारी: गति 1.25 से 1.1, EQ + de-esser, और `spoken_words.py` से English शब्द देवनागरी में बोले जाते हैं (captions/title वैसे ही)। कोई शब्द गलत बोले तो उसी फ़ाइल की सूची में जोड़ें।
 - 2026-12-26: रील और लंबे वीडियो की editing: पहले 2.5 सेकंड title वाला hook, photo बदलने पर click आवाज़, captions का नया style (गहरा box, लाल highlight)। सब `reel_editing.py` में।
 - 2026-12-27: रोज़ YouTube token जाँच जोड़ी (`yt-check.yml`)।
+- 2026-12-27: Title Doctor में 7 दिन वाली जाँच जोड़ी (200 से कम views)। हर नए public वीडियो पर सवाल वाला comment (`ai-agent` रेपो का `comment_bot.py`, इसी workflow में; बंद करने को repo variable `COMMENT_BOT` = `off`)। comment तभी चलेगा जब token में `youtube.force-ssl` हो (`get_token.py` से नया token)। नकली डेटा से टेस्ट; असली रन पर जाँच बाकी।

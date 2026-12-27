@@ -5,6 +5,7 @@ token.json और client_secrets.json को रिपो में कभी co
 from google_auth_oauthlib.flow import InstalledAppFlow
 
 SCOPES = [
+    "https://www.googleapis.com/auth/youtube.force-ssl",  # comment करना
     "https://www.googleapis.com/auth/youtube.upload",  # upload
     "https://www.googleapis.com/auth/youtube",         # title बदलना
 ]
