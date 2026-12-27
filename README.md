@@ -58,3 +58,4 @@
 - 2026-12-25: Title Doctor अब दिन में 4 बार चलता है (IST 05:53, 11:53, 17:53, 23:53)।
 - 2026-12-25: Kokoro आवाज़ सुधारी: गति 1.25 से 1.1, EQ + de-esser, और `spoken_words.py` से English शब्द देवनागरी में बोले जाते हैं (captions/title वैसे ही)। कोई शब्द गलत बोले तो उसी फ़ाइल की सूची में जोड़ें।
 - 2026-12-26: रील और लंबे वीडियो की editing: पहले 2.5 सेकंड title वाला hook, photo बदलने पर click आवाज़, captions का नया style (गहरा box, लाल highlight)। सब `reel_editing.py` में।
+- 2026-12-27: रोज़ YouTube token जाँच जोड़ी (`yt-check.yml`)।
