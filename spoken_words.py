@@ -18,7 +18,7 @@ WORDS = {
     "college": "कॉलेज", "student": "स्टूडेंट", "train": "ट्रेन", "flight": "फ़्लाइट",
     "google": "गूगल", "youtube": "यूट्यूब", "facebook": "फ़ेसबुक", "instagram": "इंस्टाग्राम",
     "whatsapp": "व्हाट्सऐप", "telegram": "टेलीग्राम", "apple": "ऐपल", "samsung": "सैमसंग",
-    "iphone": "आईफ़ोन", "isro": "इसरो", "nasa": "नासा", "india": "इंडिया",
+    "iphone": "आईफ़ोन", "isro": "इसरो", "nasa": "नासा", "india": "इंडिया", "news18": "न्यूज़ एटीन",
 }
 LETTERS = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ",
     "ए बी सी डी ई एफ़ जी एच आई जे के एल एम एन ओ पी क्यू आर एस टी यू वी डब्ल्यू एक्स वाई ज़ेड".split()))
