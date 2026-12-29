@@ -1,6 +1,8 @@
 """Awaaz ke liye English shabd Devanagari me badalta hai (captions/title par asar nahi).
 Koi shabd galat bole to WORDS me ek line jodein: "english": "हिंदी उच्चारण"."""
+import json
 import re
+from itertools import islice
 
 WORDS = {
     "5g": "फ़ाइव जी", "4g": "फ़ोर जी", "ai": "ए आई", "smartphone": "स्मार्टफ़ोन", "phone": "फ़ोन",
@@ -31,6 +33,44 @@ LETTERS = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ",
     "ए बी सी डी ई एफ़ जी एच आई जे के एल एम एन ओ पी क्यू आर एस टी यू वी डब्ल्यू एक्स वाई ज़ेड".split()))
 _WORD = re.compile(r"(?<![A-Za-z0-9])[A-Za-z0-9]*[A-Za-z][A-Za-z0-9]*(?![A-Za-z0-9])")
 
+LEARNED = {}   # is run me AI se mile uchcharan (sirf awaaz ke liye)
+
+
+def ask_ai(prompt):
+    """Gemini (fail ho to Groq) — wahi keys jo Title Doctor use karta hai; 4 koshish tak."""
+    from title_doctor import ai_sources
+    for name, ask in islice(ai_sources(), 4):
+        try:
+            yield ask(prompt)
+        except Exception as e:  # noqa: BLE001
+            print(f"🔤 {name} nakaam:", type(e).__name__)
+
+
+def learn(texts, ask=ask_ai):
+    """Script ke jo English shabd suchi me nahi, unka Devanagari uchcharan AI se ek hi baar me lo.
+    Fail ho to kuch nahi badalta: video rukta nahi."""
+    words = sorted({w for w in _WORD.findall(" ".join(texts))
+                    if w.lower() not in WORDS and w.lower() not in LEARNED})[:80]
+    if not words:
+        return
+    prompt = ("Neeche English shabd/naam hain jo ek Hindi news me bole jayenge. Har ek ka Hindi "
+              "uchcharan sirf Devanagari me likho (anuvaad mat karo; BJP jaise sankshep akshar-akshar). "
+              "Sirf JSON object lauta: {\"shabd\": \"uchcharan\"}.\n" + json.dumps(words))
+    try:
+        for reply in ask(prompt):
+            try:
+                data = json.loads(reply[reply.index("{"):reply.rindex("}") + 1])
+                for word in words:
+                    value = str(data.get(word, "")).strip()
+                    if re.fullmatch(r"[\u0900-\u097F\u200c\u200d -]+", value):
+                        LEARNED[word.lower()] = value
+                print(f"🔤 AI se {len(words)} me se {sum(w.lower() in LEARNED for w in words)} shabd mile")
+                return
+            except (ValueError, AttributeError):
+                continue
+    except Exception as e:  # noqa: BLE001
+        print("🔤 AI uchcharan nahi mila:", type(e).__name__)
+
 
 def to_spoken(text):
     unknown = []
@@ -39,6 +79,8 @@ def to_spoken(text):
         word = match.group()
         if word.lower() in WORDS:
             return WORDS[word.lower()]
+        if word.lower() in LEARNED:
+            return LEARNED[word.lower()]
         if word.isalpha() and word.isupper() and 2 <= len(word) <= 4:   # BJP -> बी जे पी
             return " ".join(LETTERS[c] for c in word)
         unknown.append(word)

@@ -12,6 +12,7 @@ from google import genai
 
 import kokoro_voice
 import reel_editing   # captions, scene sync, blurred website background, transitions
+from spoken_words import learn
 
 # YouTube Upload libraries
 from google.oauth2.credentials import Credentials
@@ -717,6 +718,7 @@ def generate_male_voice(text, output_audio_path):
     chunk_texts = list(chunks)
     audio_filter = "loudnorm=I=-16:LRA=11:TP=-1.5"
     try:
+        learn(chunks)   # English shabdon ka Devanagari uchcharan (captions par asar nahi)
         for idx, chunk in enumerate(chunks, start=1):
             part_filename = os.path.join(temp_dir, f"part_{idx:03d}.wav")
             kokoro_voice.synthesize(chunk, part_filename, KOKORO_SPEED)

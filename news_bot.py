@@ -27,6 +27,7 @@ from groq import Groq
 
 # Video editing engine (captions, scene images, transitions): shorts wala hi engine
 import reel_editing
+from spoken_words import learn
 import kokoro_voice
 
 # ==========================================
@@ -481,6 +482,7 @@ def generate_male_voice(text, output_audio_path):
     audio_parts = []
 
     try:
+        learn(chunks)   # English shabdon ka Devanagari uchcharan (captions par asar nahi)
         for idx, chunk in enumerate(chunks, start=1):
             part_filename = os.path.join(temp_dir, f"part_{idx:03d}.wav")
             kokoro_voice.synthesize(chunk, part_filename, KOKORO_SPEED)
