@@ -19,6 +19,13 @@ WORDS = {
     "google": "गूगल", "youtube": "यूट्यूब", "facebook": "फ़ेसबुक", "instagram": "इंस्टाग्राम",
     "whatsapp": "व्हाट्सऐप", "telegram": "टेलीग्राम", "apple": "ऐपल", "samsung": "सैमसंग",
     "iphone": "आईफ़ोन", "isro": "इसरो", "nasa": "नासा", "india": "इंडिया", "news18": "न्यूज़ एटीन",
+    "flipkart": "फ़्लिपकार्ट", "amazon": "अमेज़न", "jio": "जियो", "airtel": "एयरटेल",
+    "laptop": "लैपटॉप", "processor": "प्रोसेसर", "display": "डिस्प्ले", "storage": "स्टोरेज",
+    "recharge": "रीचार्ज", "discount": "डिस्काउंट", "electric": "इलेक्ट्रिक", "scooter": "स्कूटर",
+    "bike": "बाइक", "car": "कार", "petrol": "पेट्रोल", "diesel": "डीज़ल",
+    "election": "इलेक्शन", "budget": "बजट", "tax": "टैक्स", "policy": "पॉलिसी",
+    "scheme": "स्कीम", "registration": "रजिस्ट्रेशन", "apply": "अप्लाई", "download": "डाउनलोड",
+    "vacancy": "वैकेंसी", "recruitment": "रिक्रूटमेंट", "official": "ऑफ़िशियल", "portal": "पोर्टल",
 }
 LETTERS = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ",
     "ए बी सी डी ई एफ़ जी एच आई जे के एल एम एन ओ पी क्यू आर एस टी यू वी डब्ल्यू एक्स वाई ज़ेड".split()))
