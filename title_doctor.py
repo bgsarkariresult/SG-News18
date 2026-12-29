@@ -266,7 +266,11 @@ def run(youtube, now, mode, make_title=new_title):
     follow_up(youtube, state, now)
     videos = recent_videos(youtube)
     low = [v for v in videos if needs_new_title(v, state, now, mode)]
-    for video in low[:MAX_PER_RUN]:
+    count = 0
+    for video in low:
+        if count >= MAX_PER_RUN:
+            break
+        count += 1
         vid, old = video["id"], video["snippet"]["title"]
         record = state.get(vid) or {}
         history = record.get("history") or [t for t in (record.get("old_title"),) if t]
@@ -284,7 +288,14 @@ def run(youtube, now, mode, make_title=new_title):
                  "views_before": views if fresh else record["views_before"]}
         if mode == "auto":
             done = done_stages(record, video)
-            change_title(youtube, video, title)
+            try:
+                change_title(youtube, video, title)
+            except Exception as e:  # noqa: BLE001
+                if "TEST_AND_COMPARE" not in str(e):
+                    raise
+                print("⏭️ Test & Compare चल रहा है, title नहीं बदला:", video["id"])
+                count -= 1   # इसकी जगह अगला वीडियो
+                continue
             entry.update(status="changed", changed_at=now.isoformat(), stages=done + [stage],
                          history=(history or [old]) + [title])
             head = f"✏️ Title बदल दिया ({len(entry['stages'])}/4)"
