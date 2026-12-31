@@ -184,7 +184,7 @@
     "old_title": "🔥 IND vs SL : ईशान किशन के खेलने पर आया बहुत बड़ा अपडेट! जानकर चौंक जाएंगे",
     "new_title": "IND vs SL : ईशान किशन की फिटनेस पर तिलक वर्मा का बड़ा बयान",
     "views_before": 9,
-    "status": "changed",
+    "status": "checked",
     "changed_at": "2026-12-29T07:22:59.222554+00:00",
     "stages": [
       0,
@@ -196,7 +196,9 @@
       "IND vs SL : ईशान किशन की फिटनेस पर तिलक वर्मा का बड़ा अपडेट",
       "IND vs SL : ईशान किशन की फिटनेस पर तिलक वर्मा का बड़ा बयान, जानिए क्या खेलेंगे तीसरा टी20?",
       "IND vs SL : ईशान किशन की फिटनेस पर तिलक वर्मा का बड़ा बयान"
-    ]
+    ],
+    "checked_at": "2026-12-31T19:58:31.273855+00:00",
+    "views_after": 48
   },
   "tAb9bW64CHQ": {
     "old_title": "🚨 IND vs SL: 'King' Kohli and 'Prince' Gill's Storm! India crushes Sri Lanka by 9 wickets to win !",
@@ -430,18 +432,20 @@
   },
   "1G5KlhM5Qdk": {
     "old_title": "🚨 Team India Will Take on South Africa with the Aim of Winning the Series !",
-    "new_title": "IND vs SA 2nd T20 Today : सीरीज जीतने उतरेगी भारतीय महिला टीम",
+    "new_title": "IND vs SA 2nd T20 : सीरीज जीतने उतरेगी भारतीय महिला टीम",
     "views_before": 24,
     "status": "changed",
-    "changed_at": "2026-12-30T19:42:57.007711+00:00",
+    "changed_at": "2026-12-31T19:58:31.273855+00:00",
     "stages": [
       0,
-      1
+      1,
+      2
     ],
     "history": [
       "🚨 Team India Will Take on South Africa with the Aim of Winning the Series !",
       "भारत और दक्षिण अफ्रीका महिला टीम के बीच दूसरा T20 मुकाबला आज",
-      "IND vs SA 2nd T20 Today : सीरीज जीतने उतरेगी भारतीय महिला टीम"
+      "IND vs SA 2nd T20 Today : सीरीज जीतने उतरेगी भारतीय महिला टीम",
+      "IND vs SA 2nd T20 : सीरीज जीतने उतरेगी भारतीय महिला टीम"
     ]
   },
   "B4W8nSqHJO4": {
@@ -462,30 +466,34 @@
   },
   "kaGO8y6jKjM": {
     "old_title": "🚨 Team India's Shocking 2026 ODI Record! The Full Truth Behind Becoming Number 1!",
-    "new_title": "Team India 2026 ODI Record : साल 2026 में वनडे की नंबर 1 टीम बनी भारत",
+    "new_title": "भारतीय टीम साल 2026 में बनी वनडे की नंबर 1 टीम, जानिए पूरे साल का रिकॉर्ड",
     "views_before": 8,
     "status": "changed",
-    "changed_at": "2026-12-30T19:42:57.007711+00:00",
+    "changed_at": "2026-12-31T19:58:31.273855+00:00",
     "stages": [
-      0
+      0,
+      1
     ],
     "history": [
       "🚨 Team India's Shocking 2026 ODI Record! The Full Truth Behind Becoming Number 1!",
-      "Team India 2026 ODI Record : साल 2026 में वनडे की नंबर 1 टीम बनी भारत"
+      "Team India 2026 ODI Record : साल 2026 में वनडे की नंबर 1 टीम बनी भारत",
+      "भारतीय टीम साल 2026 में बनी वनडे की नंबर 1 टीम, जानिए पूरे साल का रिकॉर्ड"
     ]
   },
   "GMCELWRTmaA": {
     "old_title": "🚨Explosive century in 32 balls! 😱 Jake Fraser-McGurk makes history🔥",
-    "new_title": "BBL में जैक फ्रेजर मैक्गर्क ने 32 गेंदों में लगाया सबसे तेज शतक",
+    "new_title": "BBL : जैक फ्रेजर मैक्गर्क ने 32 गेंदों में जड़ा सबसे तेज शतक",
     "views_before": 71,
     "status": "changed",
-    "changed_at": "2026-12-30T19:42:57.007711+00:00",
+    "changed_at": "2026-12-31T19:58:31.273855+00:00",
     "stages": [
-      1
+      1,
+      2
     ],
     "history": [
       "🚨Explosive century in 32 balls! 😱 Jake Fraser-McGurk makes history🔥",
-      "BBL में जैक फ्रेजर मैक्गर्क ने 32 गेंदों में लगाया सबसे तेज शतक"
+      "BBL में जैक फ्रेजर मैक्गर्क ने 32 गेंदों में लगाया सबसे तेज शतक",
+      "BBL : जैक फ्रेजर मैक्गर्क ने 32 गेंदों में जड़ा सबसे तेज शतक"
     ]
   },
   "qTktg0spW10": {
@@ -500,6 +508,20 @@
     "history": [
       "🚨Shocking Jump! वैभव सूर्यवंशी ने ICC रैंकिंग में मचाया तहलका!",
       "वैभव सूर्यवंशी ने ICC T20 रैंकिंग में लगाई बड़ी छलांग"
+    ]
+  },
+  "CO8KCFxXT3k": {
+    "old_title": "🔥 Gautam Gambhir ने आलोचकों के मुंह पर जड़ा ताला! 2026 में Team India का तूफानी प्रदर्शन",
+    "new_title": "2026 में गौतम गंभीर की कोचिंग में टीम इंडिया का टेस्ट प्रदर्शन और WTC रेस की रिपोर्ट",
+    "views_before": 5,
+    "status": "changed",
+    "changed_at": "2026-12-31T19:58:31.273855+00:00",
+    "stages": [
+      0
+    ],
+    "history": [
+      "🔥 Gautam Gambhir ने आलोचकों के मुंह पर जड़ा ताला! 2026 में Team India का तूफानी प्रदर्शन",
+      "2026 में गौतम गंभीर की कोचिंग में टीम इंडिया का टेस्ट प्रदर्शन और WTC रेस की रिपोर्ट"
     ]
   }
 }
